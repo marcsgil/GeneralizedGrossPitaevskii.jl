@@ -43,11 +43,15 @@ end
     point = ntuple(m -> grid[m][K[m]], length(grid))
     noise = _mul(-im * √δt, noise_func(fields, point, param), build_field_at(ξ, K))
 
-    exp_δt_val = _mul(_cis(_mul(-δt, nonlinearity(fields, param))), _getindex(exp_δt, K))
     Fδt_next_val = _mul(δt / 2, _getindex(F_next, K))
     Fδt_now_val = _mul(δt / 2, _getindex(F_now, K))
 
-    result = _add(_mul(exp_δt_val, _add(fields, Fδt_now_val)), Fδt_next_val)
+    # The nonlinearity must be evaluated after half of the pump has been added. This estimates
+    # the density at the middle of the step, which is required for second-order accuracy.
+    pumped_fields = _add(fields, Fδt_now_val)
+    exp_δt_val = _mul(_cis(_mul(-δt, nonlinearity(pumped_fields, param))), _getindex(exp_δt, K))
+
+    result = _add(_mul(exp_δt_val, pumped_fields), Fδt_next_val)
     result = _add(result, noise)
 
     for (n, field) ∈ enumerate(dest)
